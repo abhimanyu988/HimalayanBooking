@@ -9,12 +9,15 @@
 <div class=row><label><span id=il></span><input type=date id=arr></label><label><span id=ol></span><input type=date id=dep></label></div>
 <div id=quote aria-live=polite></div><button id=go></button><small id=hint></small></div>
 <div><div class=row><button id=prev aria-label="Previous month">‹</button><b id=month></b><button id=next aria-label="Next month">›</button></div><div id=grid></div><small id=legend></small></div></section>
-<div id=panel hidden style="padding:0 20px 24px"><hr><h3 id=stats></h3><div id=list></div><hr><form id=settings><label><span id=pl></span><input id=prop required maxlength=45></label><label><span id=wl></span><input id=phone type=tel placeholder="+91…" pattern="[+]?[1-9][0-9]{7,14}"></label><label><span id=nl></span><input id=nameRoom required maxlength=32></label><label><span id=rateLabel></span><input id=rate type=number min=1 max=999999 required></label><button id=save></button> <button type=button id=add></button></form></div></main>
+<div id=panel hidden style="padding:0 20px 24px"><hr><h3 id=stats></h3><div id=list></div><hr><form id=settings><label><span id=pl></span><input id=prop required maxlength=45></label><label><span id=wl></span><input id=phone type=tel placeholder="+91…" pattern="[+]?[1-9][0-9]{7,14}"></label><label><span id=nl></span><input id=nameRoom required maxlength=32></label><label><span id=rateLabel></span><input id=rate type=number min=1 max=999999 required></label><button id=save></button> <button type=button id=add></button></form><hr><p id=notice></p><button id=exportPage></button><p><a id=feedback href="https://github.com/abhimanyu988/HimalayanBooking/issues/new?template=pilot.md"></a></p></div></main>
 <footer id=foot></footer>
 <script>
 const $=id=>document.getElementById(id),day=86400000,iso=d=>new Date(d).toISOString().slice(0,10),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),key='HimalayanBooking.v1'
+const snapshot='<!doctype html>'+document.documentElement.outerHTML
+const listing=null
 let data={property:'Cedar Ridge Stay',phone:'',rooms:[['Cedar 01',2400],['Pine 02',3200]],blocks:[]},hi=false,admin=false,r=0,m=new Date(today),memory=false
-try{data=JSON.parse(localStorage.getItem(key))||data}catch{memory=true}
+if(listing){data=listing;document.querySelector('nav').hidden=true;document.querySelector('nav').style.display='none'}
+else try{data=JSON.parse(localStorage.getItem(key))||data}catch{memory=true}
 m.setUTCDate(1)
 const t=(a,b)=>hi?b:a,put=(id,a,b)=>$(id).textContent=t(a,b),cash=n=>'₹'+n.toLocaleString('en-IN')
 $('arr').min=$('arr').value=iso(today)
@@ -37,7 +40,28 @@ put('stats',data.rooms.length+' rooms · Blocked dates for '+data.rooms[r][0],da
 $('list').replaceChildren()
 data.blocks.forEach(([i,a,b],j)=>{if(i!==r)return;let p=document.createElement('p'),btn=document.createElement('button');btn.textContent=t('Release','हटाएँ');btn.onclick=()=>{data.blocks.splice(j,1);persist()};p.append(a+' → '+b+' ',btn);$('list').append(p)})
 put('foot',memory?'Storage unavailable · Changes last only until reload':'Local demo · No shared inventory or owner password',memory?'रीलोड करने पर बदलाव मिट जाएँगे':'स्थानीय डेमो · कोई साझा डेटा या पासवर्ड नहीं')
+put('notice','Save changes first. The guest page includes your public WhatsApp number and all room rates. Blocked dates stay private.','पहले बदलाव सहेजें। अतिथि पेज पर WhatsApp नंबर और सभी दरें दिखेंगी। बंद तारीखें निजी रहेंगी।')
+put('exportPage','Download guest page','अतिथि पेज डाउनलोड करें')
+$('exportPage').disabled=!data.phone
+put('feedback','Give public feedback on GitHub','GitHub पर सार्वजनिक सुझाव दें')
+if(listing){
+  document.title=data.property
+  put('tag','STAY ENQUIRY','ठहरने की पूछताछ')
+  put('legend','Outline = requested nights. Confirm availability with the host.','घेरा = चुनी रातें। उपलब्धता मेज़बान से पूछें।')
+  put('foot','Estimate only · No reservation until confirmed','अनुमानित मूल्य · मेज़बान की पुष्टि ज़रूरी है')
+}
 update()}
+$('exportPage').onclick=()=>{
+  if(listing||!data.phone)return
+  const {property,phone,rooms}=data
+  const payload=JSON.stringify({property,phone,rooms,blocks:[]}).replaceAll('<','\\u003c')
+  const page=snapshot.replace('const listing=null',()=> 'const listing='+payload)
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}))
+  link.download='stay-enquiry.html'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
 function busy(a,b){return data.blocks.some(([i,x,y])=>i===r&&a<y&&b>x)}
 function update(){
 let a=$('arr').value,b=$('dep').value,n=(Date.parse(b)-Date.parse(a))/day
@@ -54,7 +78,7 @@ return !err}
 $('go').onclick=()=>{if(!update())return;let a=$('arr').value,b=$('dep').value;if(admin){data.blocks.push([r,a,b]);persist()}else if(data.phone){let msg=t('Please confirm availability and final price','कृपया उपलब्धता और अंतिम कीमत बताएं')+' — '+data.property+', '+data.rooms[r][0]+', '+a+' → '+b+', '+$('quote').textContent;window.open('https://wa.me/'+data.phone+'?text='+encodeURIComponent(msg),'_blank','noopener')}}
 $('settings').onsubmit=e=>{e.preventDefault();data.property=$('prop').value.trim()||data.property;data.phone=$('phone').value.replace('+','');data.rooms[r]=[$('nameRoom').value.trim()||data.rooms[r][0],+$('rate').value];persist()}
 $('add').onclick=()=>{r=data.rooms.length;data.rooms.push([t('Room ','कमरा ')+(r+1),2000]);persist()}
-$('guest').onclick=()=>{admin=false;render()};$('owner').onclick=()=>{admin=true;render()};$('lang').onclick=()=>{hi=!hi;render()}
+$('guest').onclick=()=>{admin=false;render()};$('owner').onclick=()=>{if(!listing){admin=true;render()}};$('lang').onclick=()=>{hi=!hi;render()}
 $('room').onchange=e=>{r=+e.target.value;render()}
 $('arr').onchange=()=>{let a=$('arr').value;if(a&&$('arr').validity.valid){m=new Date(a);m.setUTCDate(1);if($('dep').value<=a)$('dep').value=iso(Date.parse(a)+day)}update()}
 $('dep').onchange=update
